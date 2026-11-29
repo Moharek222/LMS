@@ -126,8 +126,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
          
           <div className="p-3 pb-3 flex flex-col items-center justify-center text-center space-y-1 shrink-0">
             <img
-              src="/bottomSideBar.png"
-              alt="منصة الصادق"
+              src="/bottomSideBar.png?v=2"
+              alt="منصة الصادق في الكيمياء والفيزياء"
               className="w-full max-w-27.5 h-auto object-contain rounded-xl"
             />
             <p className="text-[11px] text-slate-400 font-medium">

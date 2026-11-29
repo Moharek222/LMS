@@ -26,7 +26,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     user?.role === 'student'
       ? 'طالب منصة الصادق'
       : user?.role === 'teacher'
-      ? 'مدرس الكيمياء'
+      ? 'مدرس الكيمياء والفيزياء'
       : 'مدير النظام';
 
   return (
@@ -59,7 +59,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         </main>
 
         
-        <Footer platformName="منصة الصادق في الكيمياء" />
+        <Footer platformName="منصة الصادق في الكيمياء والفيزياء" />
       </div>
 
     </div>

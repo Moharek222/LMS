@@ -130,6 +130,11 @@ const ExamRunnerContent: React.FC<ExamRunnerContentProps> = ({
 
   const [showResultDetails, setShowResultDetails] = useState<boolean>(false);
 
+  const validQuestionIds = useMemo(
+    () => new Set((exam?.questions || []).map((q) => q._id)),
+    [exam]
+  );
+
   if (isLoading) {
     return (
       <div className="bg-white rounded-3xl p-12 border border-slate-200 shadow-xs flex flex-col items-center justify-center text-center space-y-3 min-h-87.5">
@@ -444,7 +449,6 @@ const ExamRunnerContent: React.FC<ExamRunnerContentProps> = ({
   const questions = exam.questions;
   const currentQuestion = questions[currentQuestionIndex];
   const totalQuestions = questions.length;
-  const validQuestionIds = useMemo(() => new Set(questions.map((q) => q._id)), [questions]);
   const answeredCount = Object.keys(userAnswers).filter(
     (k) => validQuestionIds.has(k) && Boolean(userAnswers[k] && userAnswers[k].trim())
   ).length;
@@ -452,7 +456,7 @@ const ExamRunnerContent: React.FC<ExamRunnerContentProps> = ({
   const currentAnswer = userAnswers[currentQuestion._id] || '';
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-5 max-w-4xl mx-auto">
       
       <ExamTimerHeader
         title={exam.title}
@@ -464,6 +468,48 @@ const ExamRunnerContent: React.FC<ExamRunnerContentProps> = ({
         answeredCount={answeredCount}
         progressPercent={progressPercent}
       />
+
+      {/* Quick Question Navigator */}
+      {totalQuestions > 1 && (
+        <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200 shadow-2xs space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+            <span>التنقل السريع بين الأسئلة</span>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+                <span>تم الحل ({answeredCount})</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-200 inline-block" />
+                <span>متبقي ({Math.max(0, totalQuestions - answeredCount)})</span>
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {questions.map((q, idx) => {
+              const isCurrent = idx === currentQuestionIndex;
+              const isAnswered = Boolean(userAnswers[q._id] && userAnswers[q._id].trim());
+              return (
+                <button
+                  key={q._id}
+                  type="button"
+                  onClick={() => setCurrentQuestionIndex(idx)}
+                  aria-label={`الانتقال إلى السؤال ${idx + 1}`}
+                  className={`w-8 h-8 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center justify-center border ${
+                    isCurrent
+                      ? 'bg-[#0D8A82] text-white border-[#0D8A82] ring-2 ring-teal-200 shadow-xs scale-105'
+                      : isAnswered
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       
       <ExamQuestionCard

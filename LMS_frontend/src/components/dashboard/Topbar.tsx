@@ -10,7 +10,7 @@ interface TopbarProps {
 
 export const Topbar: React.FC<TopbarProps> = ({
   userName = 'مؤمن محمد الصادق',
-  userRole = 'مدرس الكيمياء',
+  userRole = 'مدرس الكيمياء والفيزياء',
   subtitle = 'المرحلة الثانوية',
   onOpenMobileMenu,
 }) => {

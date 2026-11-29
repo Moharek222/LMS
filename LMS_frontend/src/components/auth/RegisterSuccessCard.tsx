@@ -15,7 +15,7 @@ export const RegisterSuccessCard: React.FC<RegisterSuccessCardProps> = ({ onNavi
       <div>
         <h3 className="text-xl font-extrabold text-slate-800">تم إنشاء الحساب بنجاح! 🎉</h3>
         <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-          مرحباً بك في منصة الصادق في الكيمياء. يمكنك الآن تسجيل الدخول باستخدام رقم هاتفك وكلمة المرور.
+          مرحباً بك في منصة الصادق في الكيمياء والفيزياء. يمكنك الآن تسجيل الدخول باستخدام رقم هاتفك وكلمة المرور.
         </p>
       </div>
       {onNavigateToLogin ? (

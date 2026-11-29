@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
@@ -6,19 +6,8 @@ import { ChemistryBanner } from '../../components/dashboard/ChemistryBanner';
 import { KpiStatCard } from '../../components/dashboard/KpiStatCard';
 import { RecentStudentsWidget, type JoinedStudent } from '../../components/dashboard/RecentStudentsWidget';
 import { CourseProgressWidget, type CourseItem } from '../../components/dashboard/CourseProgressWidget';
-import {
-  CourseManager,
-  LessonManager,
-  QuizBuilder,
-  TeacherExamManager,
-  TeacherGroupManager,
-  TeacherAccessCodeManager,
-  TeacherAttendanceManager,
-  DeactivatedStudentsManager,
-  useTeacherCourses,
-  useTeacherGroups,
-} from '../../features/teacher';
-import { AdminUserManagement } from '../../features/admin';
+import { useTeacherCourses } from '../../features/teacher/hooks/useTeacherCourses';
+import { useTeacherGroups } from '../../features/teacher/hooks/useTeacherGroups';
 import apiClient from '../../services/apiClient';
 import { GRADE_OPTIONS, getGradeShortLabel, getGradeBadgeStyle } from '../../types/grade';
 import {
@@ -34,8 +23,57 @@ import {
   UserX,
   Users,
   Layers,
+  Loader2,
 } from 'lucide-react';
 import type { NavItem } from '../../components/dashboard/Sidebar';
+
+const CourseManager = lazy(() =>
+  import('../../features/teacher/components/CourseManager').then((m) => ({ default: m.CourseManager }))
+);
+const LessonManager = lazy(() =>
+  import('../../features/teacher/components/LessonManager').then((m) => ({ default: m.LessonManager }))
+);
+const QuizBuilder = lazy(() =>
+  import('../../features/teacher/components/QuizBuilder').then((m) => ({ default: m.QuizBuilder }))
+);
+const TeacherExamManager = lazy(() =>
+  import('../../features/teacher/components/TeacherExamManager').then((m) => ({ default: m.TeacherExamManager }))
+);
+const TeacherGroupManager = lazy(() =>
+  import('../../features/teacher/components/TeacherGroupManager').then((m) => ({ default: m.TeacherGroupManager }))
+);
+const TeacherAccessCodeManager = lazy(() =>
+  import('../../features/teacher/components/TeacherAccessCodeManager').then((m) => ({ default: m.TeacherAccessCodeManager }))
+);
+const TeacherAttendanceManager = lazy(() =>
+  import('../../features/teacher/components/TeacherAttendanceManager').then((m) => ({ default: m.TeacherAttendanceManager }))
+);
+const DeactivatedStudentsManager = lazy(() =>
+  import('../../features/teacher/components/DeactivatedStudentsManager').then((m) => ({ default: m.DeactivatedStudentsManager }))
+);
+const AdminUserManagement = lazy(() =>
+  import('../../features/admin/components/AdminUserManagement').then((m) => ({ default: m.AdminUserManagement }))
+);
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="space-y-4 animate-pulse" aria-busy="true">
+    <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="h-6 w-44 rounded-xl bg-slate-200/80" />
+        <div className="h-9 w-28 rounded-xl bg-slate-100" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+        <div className="h-32 rounded-2xl bg-slate-100" />
+        <div className="h-32 rounded-2xl bg-slate-100" />
+        <div className="h-32 rounded-2xl bg-slate-100 hidden lg:block" />
+      </div>
+    </div>
+    <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 pt-1">
+      <Loader2 size={16} className="animate-spin text-[#0D8A82]" />
+      <span>جاري تحميل القسم...</span>
+    </div>
+  </div>
+);
 
 const validTeacherTabs = [
   'home',
@@ -144,7 +182,7 @@ export const TeacherDashboard: React.FC = () => {
     >
       {activeTab === 'home' && (
         <div className="space-y-6">
-          <ChemistryBanner quote="الكيمياء ليست مجرد معادلات، بل هي لغة الطبيعة" />
+          <ChemistryBanner quote="الكيمياء والفيزياء ليستا مجرد معادلات، بل هما لغة الطبيعة" />
 
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -225,15 +263,19 @@ export const TeacherDashboard: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'courses' && <CourseManager />}
-      {activeTab === 'lessons' && <LessonManager />}
-      {activeTab === 'quizzes' && <QuizBuilder />}
-      {activeTab === 'exams' && <TeacherExamManager />}
-      {activeTab === 'groups' && <TeacherGroupManager />}
-      {activeTab === 'activate-students' && <DeactivatedStudentsManager />}
-      {activeTab === 'access-codes' && <TeacherAccessCodeManager />}
-      {activeTab === 'attendance' && <TeacherAttendanceManager />}
-      {(activeTab === 'admins' || activeTab === 'students') && <AdminUserManagement />}
+      {activeTab !== 'home' && (
+        <Suspense fallback={<TabLoadingFallback />}>
+          {activeTab === 'courses' && <CourseManager />}
+          {activeTab === 'lessons' && <LessonManager />}
+          {activeTab === 'quizzes' && <QuizBuilder />}
+          {activeTab === 'exams' && <TeacherExamManager />}
+          {activeTab === 'groups' && <TeacherGroupManager />}
+          {activeTab === 'activate-students' && <DeactivatedStudentsManager />}
+          {activeTab === 'access-codes' && <TeacherAccessCodeManager />}
+          {activeTab === 'attendance' && <TeacherAttendanceManager />}
+          {(activeTab === 'admins' || activeTab === 'students') && <AdminUserManagement />}
+        </Suspense>
+      )}
     </DashboardLayout>
   );
 };

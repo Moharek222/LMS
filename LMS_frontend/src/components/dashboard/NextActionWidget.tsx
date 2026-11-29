@@ -35,7 +35,7 @@ export const NextActionWidget: React.FC<NextActionWidgetProps> = ({
             </div>
             <div className="space-y-1">
               <h4 className="text-sm font-extrabold text-slate-100">
-                {hasCourses ? 'تابع تحصيلك في المواد الدراسية' : 'ابدأ رحلتك في الكيمياء'}
+                {hasCourses ? 'تابع تحصيلك في المواد الدراسية' : 'ابدأ رحلتك في الكيمياء والفيزياء'}
               </h4>
               <p className="text-xs text-slate-300 font-medium leading-relaxed">
                 {hasCourses

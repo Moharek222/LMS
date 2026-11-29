@@ -19,8 +19,8 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
       {/* Mobile Header Image Banner */}
       <div className="lg:hidden relative w-full h-64 sm:h-72 bg-[#091523] shrink-0 overflow-hidden">
         <img
-          src="/newmobile.png"
-          alt="منصة الصادق في الكيمياء"
+          src="/newmobile.png?v=2"
+          alt="منصة الصادق في الكيمياء والفيزياء"
           className="w-full h-full object-cover object-top"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#091523]/20 to-[#091523]/80 pointer-events-none" />
@@ -44,8 +44,8 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
       {/* Desktop Banner Image Column */}
       <div className="hidden lg:block lg:col-span-3 relative h-full w-full overflow-hidden select-none bg-[#091523]">
         <img
-          src="/slogan8k3.png"
-          alt="منصة الصادق - تعلم الكيمياء بفهم وتطبيق وثقة"
+          src="/slogan8k3.png?v=2"
+          alt="منصة الصادق - تعلم الكيمياء والفيزياء بفهم وتطبيق وثقة"
           className="w-full h-full object-cover object-center"
         />
       </div>

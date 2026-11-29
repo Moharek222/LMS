@@ -87,7 +87,7 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Banner */}
-      <ChemistryBanner quote="تعلم الكيمياء بفهم وتطبيق وثقة مع منصة الصادق" />
+      <ChemistryBanner quote="تعلم الكيمياء والفيزياء بفهم وتطبيق وثقة مع منصة الصادق" />
 
       {/* Missing Grade Alert */}
       {user && !user.grade && (

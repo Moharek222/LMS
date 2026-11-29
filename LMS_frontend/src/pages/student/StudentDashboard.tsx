@@ -1,21 +1,13 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
-import {
-  StudentHomeView,
-  StudentProfileCard,
-  StudentAssessmentsView,
-  RedeemAccessCodeModal,
-} from '../../features/student';
+import { StudentHomeView } from '../../features/student/components/StudentHomeView';
+import { RedeemAccessCodeModal } from '../../features/student/components/RedeemAccessCodeModal';
 import { useAuth } from '../../context/useAuth';
 import { useStudentCourses } from '../../features/courses';
-import {
-  StudentLessonsView,
-  useCourseLessons,
-  useStudentWatchHistory,
-  type Lesson,
-} from '../../features/lessons';
-import { StudentAttendanceCard } from '../../features/attendance';
+import { useCourseLessons } from '../../features/lessons/hooks/useCourseLessons';
+import { useStudentWatchHistory } from '../../features/lessons/hooks/useProgress';
+import type { Lesson } from '../../features/lessons/types/lesson';
 import {
   Video,
   FileText,
@@ -23,9 +15,51 @@ import {
   Home,
   User,
   AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { isStudentVerified } from '../../utils/subscriptionUtils';
 import type { Grade } from '../../types/grade';
+
+const StudentLessonsView = lazy(() =>
+  import('../../features/lessons/components/StudentLessonsView').then((m) => ({
+    default: m.StudentLessonsView,
+  }))
+);
+const StudentProfileCard = lazy(() =>
+  import('../../features/student/components/StudentProfileCard').then((m) => ({
+    default: m.StudentProfileCard,
+  }))
+);
+const StudentAssessmentsView = lazy(() =>
+  import('../../features/student/components/StudentAssessmentsView').then((m) => ({
+    default: m.StudentAssessmentsView,
+  }))
+);
+const StudentAttendanceCard = lazy(() =>
+  import('../../features/attendance/components/StudentAttendanceCard').then((m) => ({
+    default: m.StudentAttendanceCard,
+  }))
+);
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="space-y-4 animate-pulse" aria-busy="true">
+    <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="h-6 w-44 rounded-xl bg-slate-200/80" />
+        <div className="h-9 w-28 rounded-xl bg-slate-100" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+        <div className="h-32 rounded-2xl bg-slate-100" />
+        <div className="h-32 rounded-2xl bg-slate-100" />
+        <div className="h-32 rounded-2xl bg-slate-100 hidden lg:block" />
+      </div>
+    </div>
+    <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 pt-1">
+      <Loader2 size={16} className="animate-spin text-[#0D8A82]" />
+      <span>جاري تحميل القسم...</span>
+    </div>
+  </div>
+);
 
 const validStudentTabs = [
   'home',
@@ -272,20 +306,12 @@ export const StudentDashboard: React.FC = () => {
     }
   };
 
-  const [verifiedState, setVerifiedState] = useState<boolean>(() => {
-    return isStudentVerified(user?.id);
-  });
-
-  React.useEffect(() => {
-    if (user?.id) {
-      setVerifiedState(isStudentVerified(user.id));
-    }
-  }, [user?.id]);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
 
   const selectedLesson = effectiveLessons.find((l) => l._id === selectedLessonId);
   const isSubscriptionActive =
     user?.role === 'student'
-      ? Boolean(isStudentVerified(user?.id) || verifiedState)
+      ? Boolean(isStudentVerified(user?.id) || (user?.id && verifiedUserId === user.id))
       : true;
 
   return (
@@ -293,7 +319,7 @@ export const StudentDashboard: React.FC = () => {
       <RedeemAccessCodeModal
         isOpen={!isSubscriptionActive}
         isMandatory={true}
-        onSuccessVerified={() => setVerifiedState(true)}
+        onSuccessVerified={() => setVerifiedUserId(user?.id || null)}
         onClose={() => {}}
       />
       <DashboardLayout
@@ -315,49 +341,61 @@ export const StudentDashboard: React.FC = () => {
         )}
 
         {(activeTab === 'courses' || activeTab === 'lessons') && (
-          <StudentLessonsView
-            courses={effectiveCourses.map((c) => ({ _id: c._id, title: c.title, grade: c.grade }))}
-            selectedCourseId={selectedCourseId}
-            onSelectCourse={handleSelectCourse}
-            totalLessonsCount={totalLessonsCount}
-            completedLessonsCount={completedLessonsCount}
-            courseProgressPercentage={courseProgressPercentage}
-            selectedLessonId={selectedLessonId}
-            selectedLesson={selectedLesson}
-            onPreviousLesson={handlePreviousLesson}
-            onNextLesson={handleNextLesson}
-            hasPreviousLesson={hasPreviousLesson}
-            hasNextLesson={hasNextLesson}
-            onVideoEnded={handleVideoEnded}
-            completedLessonIds={completedLessonIds}
-            selectedQuizId={selectedQuizId}
-            onSelectQuiz={handleSelectQuiz}
-            isSolvingQuiz={isSolvingQuiz}
-            setIsSolvingQuiz={setIsSolvingQuiz}
-            onCloseQuiz={handleCloseQuiz}
-            isLessonsLoading={isLessonsLoadingState}
-            isLessonsError={isLessonsError}
-            effectiveLessons={effectiveLessons}
-            sortedLessons={sortedLessons}
-            refetchLessons={refetchLessons}
-            onSelectLesson={handleSelectLesson}
-          />
+          <Suspense fallback={<TabLoadingFallback />}>
+            <StudentLessonsView
+              courses={effectiveCourses.map((c) => ({ _id: c._id, title: c.title, grade: c.grade }))}
+              selectedCourseId={selectedCourseId}
+              onSelectCourse={handleSelectCourse}
+              totalLessonsCount={totalLessonsCount}
+              completedLessonsCount={completedLessonsCount}
+              courseProgressPercentage={courseProgressPercentage}
+              selectedLessonId={selectedLessonId}
+              selectedLesson={selectedLesson}
+              onPreviousLesson={handlePreviousLesson}
+              onNextLesson={handleNextLesson}
+              hasPreviousLesson={hasPreviousLesson}
+              hasNextLesson={hasNextLesson}
+              onVideoEnded={handleVideoEnded}
+              completedLessonIds={completedLessonIds}
+              selectedQuizId={selectedQuizId}
+              onSelectQuiz={handleSelectQuiz}
+              isSolvingQuiz={isSolvingQuiz}
+              setIsSolvingQuiz={setIsSolvingQuiz}
+              onCloseQuiz={handleCloseQuiz}
+              isLessonsLoading={isLessonsLoadingState}
+              isLessonsError={isLessonsError}
+              effectiveLessons={effectiveLessons}
+              sortedLessons={sortedLessons}
+              refetchLessons={refetchLessons}
+              onSelectLesson={handleSelectLesson}
+            />
+          </Suspense>
         )}
 
-        {activeTab === 'profile' && <StudentProfileCard />}
-        {activeTab === 'attendance' && <StudentAttendanceCard />}
+        {activeTab === 'profile' && (
+          <Suspense fallback={<TabLoadingFallback />}>
+            <StudentProfileCard />
+          </Suspense>
+        )}
+        {activeTab === 'attendance' && (
+          <Suspense fallback={<TabLoadingFallback />}>
+            <StudentAttendanceCard />
+          </Suspense>
+        )}
         {activeTab === 'quizzes' && (
-          <StudentAssessmentsView
-            selectedCourseId={selectedCourseId}
-            selectedExamId={selectedExamId}
-            isSolvingExam={isSolvingExam}
-            setIsSolvingExam={setIsSolvingExam}
-            effectiveCourses={effectiveCourses}
-            onSelectCourse={handleSelectCourse}
-            onSelectExam={handleSelectExam}
-            onBackToExams={handleBackToExams}
-            onCloseExam={handleCloseExam}
-          />
+          <Suspense fallback={<TabLoadingFallback />}>
+            <StudentAssessmentsView
+              selectedCourseId={selectedCourseId}
+              selectedExamId={selectedExamId}
+              isSolvingExam={isSolvingExam}
+              setIsSolvingExam={setIsSolvingExam}
+              effectiveCourses={effectiveCourses}
+              onSelectCourse={handleSelectCourse}
+              onSelectExam={handleSelectExam}
+              onBackToExams={handleBackToExams}
+              onCloseExam={handleCloseExam}
+            />
+          </Suspense>
         )}
 
         {pendingNavAction !== null && (

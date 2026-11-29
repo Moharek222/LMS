@@ -68,6 +68,59 @@ export const toArabicErrorMessage = (error: unknown, fallbackMessage = 'حدث �
 const translateEnglishText = (text: string): string | null => {
   const lower = text.toLowerCase();
 
+  // Specific exam results & grading messages (must come before generic status/conflict checks)
+  if (lower.includes('results have already been published') && lower.includes('closed for submissions')) {
+    return 'تم إعلان نتائج هذا الامتحان بالفعل، وأُغلق باب التسليم للطلاب.';
+  }
+  if (lower.includes('results have already been published') && lower.includes('grades cannot be changed')) {
+    return 'تم إعلان النتائج ونشرها بالفعل، ولا يمكن تعديل الدرجات بعد النشر.';
+  }
+  if (lower.includes('results have already been published')) {
+    return 'تم نشر نتائج هذا الامتحان بالفعل.';
+  }
+  if (lower.includes('awaiting essay grading') || lower.includes('pending manual grading')) {
+    return 'لا يمكن نشر النتائج لوجود تسليمات تحتوي على أسئلة مقالية لم يتم تصحيحها بعد.';
+  }
+  if (lower.includes('no essay questions to grade')) {
+    return 'هذا التسليم لا يحتوي على أسئلة مقالية للتصحيح.';
+  }
+  if (lower.includes('grades must be a non-empty array')) {
+    return 'يرجى رصد درجات الأسئلة المقالية قبل الحفظ.';
+  }
+  if (lower.includes('invalid student authentication') || lower.includes('invalid teacher authentication')) {
+    return 'انتهت صلاحية الجلسة أو بيانات الدخول غير صالحة، يرجى تسجيل الدخول مجدداً.';
+  }
+
+  // Rate limit, timeout & service status
+  if (lower.includes('too many requests')) {
+    return 'لقد قمت بمحاولات كثيرة في وقت قصير. يرجى الانتظار قليلاً ثم المحاولة مجدداً.';
+  }
+  if (lower.includes('timeout') || lower.includes('econnaborted')) {
+    return 'استغرق السيرفر وقتاً طويلاً للاستجابة، يرجى التحقق من سرعة الإنترنت وإعادة المحاولة.';
+  }
+  if (lower.includes('service unavailable') || lower.includes('maintenance')) {
+    return 'المنصة قيد الصيانة المؤقتة حالياً، يرجى المحاولة بعد قليل.';
+  }
+
+  // Media upload & file validation
+  if (lower.includes('file size too large') || lower.includes('file too large') || lower.includes('limit_file_size')) {
+    return 'حجم الملف المرفوع كبير جداً، يرجى اختيار ملف بحجم أصغر.';
+  }
+  if (lower.includes('only images are allowed') || lower.includes('unsupported image')) {
+    return 'يسمح فقط برفع ملفات الصور بصيغة (JPG, PNG, WebP).';
+  }
+  if (lower.includes('failed to upload') || lower.includes('upload failed')) {
+    return 'تعذر رفع الملف إلى السيرفر، يرجى التحقق من الإنترنت وإعادة المحاولة.';
+  }
+
+  // Attendance & QR
+  if (lower.includes('attendance already recorded') || lower.includes('already marked present')) {
+    return 'تم تسجيل حضور هذا الطالب لهذه الحصة بالفعل.';
+  }
+  if (lower.includes('invalid qr') || lower.includes('qr code')) {
+    return 'رمز الباركود (QR) غير صالح أو غير مقروء.';
+  }
+
   if (lower.includes('network error')) {
     return 'تعذر الاتصال بالشبكة، يرجى التأكد من اتصال النت وتأكيد تشغيل الباك إند.';
   }

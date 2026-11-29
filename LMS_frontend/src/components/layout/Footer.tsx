@@ -6,7 +6,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({
-  platformName = 'منصة الصادق في الكيمياء',
+  platformName = 'منصة الصادق في الكيمياء والفيزياء',
   variant = 'page',
 }) => {
   const credits = (
