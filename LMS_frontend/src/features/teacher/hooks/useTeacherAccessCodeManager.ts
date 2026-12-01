@@ -159,7 +159,7 @@ export const useTeacherAccessCodeManager = () => {
     };
   }, [enrichedAccessCodes]);
 
-  // True active and expired counts
+  // True global active count (for header summary)
   const activeCount = useMemo(() => {
     return enrichedAccessCodes.filter((c) => !isAccessCodeExpired(c)).length;
   }, [enrichedAccessCodes]);
@@ -168,8 +168,8 @@ export const useTeacherAccessCodeManager = () => {
     return enrichedAccessCodes.filter((c) => isAccessCodeExpired(c)).length;
   }, [enrichedAccessCodes]);
 
-  // Comprehensive filter across ALL enriched access codes
-  const filteredAccessCodes = useMemo(() => {
+  // Step 1: Scope access codes by Grade, Track, and Group (before Status & Search)
+  const scopedAccessCodes = useMemo(() => {
     let result = enrichedAccessCodes;
 
     // 1. Grade filter
@@ -214,6 +214,24 @@ export const useTeacherAccessCodeManager = () => {
       }
     }
 
+    return result;
+  }, [enrichedAccessCodes, gradeFilter, trackFilter, selectedGroupId, activeGroups]);
+
+  // Scoped counts for the currently selected Grade / Track / Group
+  const scopedTotalCount = scopedAccessCodes.length;
+
+  const scopedActiveCount = useMemo(() => {
+    return scopedAccessCodes.filter((c) => !isAccessCodeExpired(c)).length;
+  }, [scopedAccessCodes]);
+
+  const scopedExpiredCount = useMemo(() => {
+    return scopedAccessCodes.filter((c) => isAccessCodeExpired(c)).length;
+  }, [scopedAccessCodes]);
+
+  // Step 2: Apply Status & Search filters on top of scopedAccessCodes
+  const filteredAccessCodes = useMemo(() => {
+    let result = scopedAccessCodes;
+
     // 2. Status filter
     if (statusFilter === 'active') {
       result = result.filter((code) => !isAccessCodeExpired(code));
@@ -241,15 +259,7 @@ export const useTeacherAccessCodeManager = () => {
     }
 
     return result;
-  }, [
-    enrichedAccessCodes,
-    gradeFilter,
-    trackFilter,
-    selectedGroupId,
-    statusFilter,
-    searchQuery,
-    activeGroups,
-  ]);
+  }, [scopedAccessCodes, statusFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAccessCodes.length / pageSize));
 
@@ -335,6 +345,9 @@ export const useTeacherAccessCodeManager = () => {
       counts,
       activeCount,
       expiredCount,
+      scopedTotalCount,
+      scopedActiveCount,
+      scopedExpiredCount,
       gradeGroups,
     },
     status: {

@@ -85,9 +85,9 @@ export const TeacherAccessCodeManager: React.FC = () => {
         <AccessCodesToolbar
           searchQuery={manager.state.searchQuery}
           statusFilter={manager.state.statusFilter}
-          totalCount={manager.data.rawAccessCodes.length}
-          activeCount={manager.data.activeCount}
-          expiredCount={manager.data.expiredCount}
+          totalCount={manager.data.scopedTotalCount}
+          activeCount={manager.data.scopedActiveCount}
+          expiredCount={manager.data.scopedExpiredCount}
           onSearchChange={manager.handlers.setSearchQuery}
           onStatusChange={manager.handlers.setStatusFilter}
         />

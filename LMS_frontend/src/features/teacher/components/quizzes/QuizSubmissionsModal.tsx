@@ -24,6 +24,16 @@ interface QuizSubmissionsModalProps {
   quizTitle?: string;
 }
 
+const normalizeArabic = (text: string) => {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[\u064B-\u065F]/g, '');
+};
+
 export const QuizSubmissionsModal: React.FC<QuizSubmissionsModalProps> = ({
   isOpen,
   onClose,
@@ -35,28 +45,34 @@ export const QuizSubmissionsModal: React.FC<QuizSubmissionsModalProps> = ({
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
+  // جلب كافة تسليمات الكويز دفعة واحدة (limit: 1000) للبحث الشامل في جميع الطلاب عبر كل الصفحات
   const { data, isLoading, isError, error, refetch } = useTeacherQuizSubmissions(
     lessonId,
     quizId,
-    page,
-    10
+    1,
+    1000
   );
 
   if (!isOpen || !quizId) return null;
 
+  const PAGE_SIZE = 10;
   const rawSubmissions = data?.data || [];
-  const totalPages = data?.totalPages || 1;
-  const totalSubmissions = data?.total || 0;
+  const totalSubmissions = data?.total || rawSubmissions.length;
 
-  const submissions = rawSubmissions.filter((sub) => {
+  const filteredSubmissions = rawSubmissions.filter((sub) => {
     if (statusFilter === 'PASSED' && !sub.isPassed) return false;
     if (statusFilter === 'FAILED' && sub.isPassed) return false;
     if (!searchTerm.trim()) return true;
-    const sName = sub.studentID?.name || '';
-    const sPhone = sub.studentID?.phone || '';
-    const q = searchTerm.trim().toLowerCase();
-    return sName.toLowerCase().includes(q) || sPhone.toLowerCase().includes(q);
+    const sName = normalizeArabic(sub.studentID?.name || '');
+    const sPhone = (sub.studentID?.phone || '').trim().toLowerCase();
+    const q = normalizeArabic(searchTerm);
+    const rawQ = searchTerm.trim().toLowerCase();
+    return sName.includes(q) || sPhone.includes(rawQ);
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredSubmissions.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const submissions = filteredSubmissions.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -110,15 +126,21 @@ export const QuizSubmissionsModal: React.FC<QuizSubmissionsModalProps> = ({
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="ابحث باسم الطالب..."
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="ابحث باسم الطالب أو رقم الهاتف..."
                 className="w-full pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500"
               />
             </div>
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
               className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:border-amber-500"
             >
               <option value="ALL">جميع الطلاب</option>
@@ -202,27 +224,27 @@ export const QuizSubmissionsModal: React.FC<QuizSubmissionsModalProps> = ({
           )}
         </div>
 
-        {/* Footer & Server Pagination */}
+        {/* Footer & Pagination */}
         <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold shrink-0">
           <button
             type="button"
             onClick={() => setPage((p) => Math.max(p - 1, 1))}
-            disabled={page <= 1}
-            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            disabled={safePage <= 1}
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
           >
             <ChevronRight size={15} />
             <span>السابق</span>
           </button>
 
           <span>
-            صفحة {page} من {totalPages}
+            صفحة {safePage} من {totalPages}
           </span>
 
           <button
             type="button"
             onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-            disabled={page >= totalPages}
-            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            disabled={safePage >= totalPages}
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
           >
             <span>التالي</span>
             <ChevronLeft size={15} />
