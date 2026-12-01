@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Share, X } from 'lucide-react';
+import { Download, Share, X, PlusSquare, Compass } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -18,12 +18,14 @@ const isStandaloneMode = (): boolean => {
   );
 };
 
-const isIosSafari = (): boolean => {
-  if (typeof window === 'undefined') return false;
+const getIosDeviceInfo = (): { isIos: boolean; isSafari: boolean } => {
+  if (typeof window === 'undefined') return { isIos: false, isSafari: false };
   const ua = window.navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
-  return isIos && isSafari;
+  const isIos =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  return { isIos, isSafari };
 };
 
 const wasRecentlyDismissed = (): boolean => {
@@ -41,8 +43,9 @@ export const InstallPwaPrompt: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => isStandaloneMode());
   const [isDismissed, setIsDismissed] = useState<boolean>(() => wasRecentlyDismissed());
-  const [isIos] = useState<boolean>(() => isIosSafari());
+  const [{ isIos, isSafari }] = useState(() => getIosDeviceInfo());
   const [isInstalling, setIsInstalling] = useState<boolean>(false);
+  const [showIosGuide, setShowIosGuide] = useState<boolean>(false);
 
   useEffect(() => {
     if (isInstalled || isDismissed) return;
@@ -55,6 +58,7 @@ export const InstallPwaPrompt: React.FC = () => {
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      setShowIosGuide(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
@@ -67,6 +71,7 @@ export const InstallPwaPrompt: React.FC = () => {
   }, [isInstalled, isDismissed]);
 
   const handleDismiss = () => {
+    setShowIosGuide(false);
     setIsDismissed(true);
     try {
       localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()));
@@ -76,17 +81,23 @@ export const InstallPwaPrompt: React.FC = () => {
   };
 
   const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-    setIsInstalling(true);
-    try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setIsInstalled(true);
+    if (deferredPrompt) {
+      setIsInstalling(true);
+      try {
+        await deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          setIsInstalled(true);
+        }
+        setDeferredPrompt(null);
+      } finally {
+        setIsInstalling(false);
       }
-      setDeferredPrompt(null);
-    } finally {
-      setIsInstalling(false);
+      return;
+    }
+
+    if (isIos) {
+      setShowIosGuide(true);
     }
   };
 
@@ -94,60 +105,167 @@ export const InstallPwaPrompt: React.FC = () => {
   if (!deferredPrompt && !isIos) return null;
 
   return (
-    <div
-      dir="rtl"
-      className="lg:hidden fixed bottom-3 inset-x-3 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300"
-    >
-      <div className="bg-[#091523]/95 backdrop-blur-md text-white rounded-2xl p-3.5 border border-teal-500/30 shadow-2xl flex items-center gap-3 max-w-md mx-auto">
-        <img
-          src="/pwa-192x192.png"
-          alt="منصة الصادق"
-          className="w-12 h-12 rounded-xl border border-teal-400/30 shrink-0 shadow-xs"
-        />
+    <>
+      {/* Compact Floating Install Bar (Mobile / Tablet only) */}
+      {!showIosGuide && (
+        <div
+          dir="rtl"
+          className="lg:hidden fixed bottom-3 inset-x-3 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300"
+        >
+          <div className="bg-[#091523]/95 backdrop-blur-md text-white rounded-2xl p-3.5 border border-teal-500/30 shadow-2xl flex items-center gap-3 max-w-md mx-auto">
+            <img
+              src="/pwa-192x192.png"
+              alt="منصة الصادق"
+              className="w-12 h-12 rounded-xl border border-teal-400/30 shrink-0 shadow-xs"
+            />
 
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-extrabold text-white truncate">
-            تثبيت تطبيق منصة الصادق
-          </p>
-          {deferredPrompt ? (
-            <p className="text-[11px] text-slate-300 font-medium leading-snug mt-0.5">
-              افتح المنصة مباشرة من الشاشة الرئيسية بملء الشاشة
-            </p>
-          ) : (
-            <p className="text-[11px] text-slate-300 font-medium leading-snug mt-0.5 flex items-center gap-1 flex-wrap">
-              <span>اضغط على زر المشاركة</span>
-              <Share size={12} className="text-teal-400 inline shrink-0" />
-              <span>ثم «إضافة إلى الشاشة الرئيسية»</span>
-            </p>
-          )}
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-extrabold text-white truncate">
+                تثبيت تطبيق منصة الصادق
+              </p>
+              <p className="text-[11px] text-slate-300 font-medium leading-snug mt-0.5">
+                {isIos
+                  ? 'أضف المنصة للشاشة الرئيسية في 3 خطوات'
+                  : 'افتح المنصة مباشرة من الشاشة الرئيسية بملء الشاشة'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                disabled={isInstalling}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#0D8A82] hover:bg-teal-600 text-white text-xs font-extrabold transition cursor-pointer shadow-xs disabled:opacity-60"
+              >
+                <Download size={14} />
+                <span>تثبيت</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDismiss}
+                aria-label="إغلاق"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
         </div>
+      )}
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {deferredPrompt && (
-            <button
-              type="button"
-              onClick={handleInstallClick}
-              disabled={isInstalling}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#0D8A82] hover:bg-teal-600 text-white text-xs font-extrabold transition cursor-pointer shadow-xs disabled:opacity-60"
-            >
-              <Download size={14} />
-              <span>تثبيت</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="إغلاق"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+      {/* iOS 3-Step Install Guide Modal */}
+      {showIosGuide && (
+        <div
+          dir="rtl"
+          onClick={() => setShowIosGuide(false)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-6 duration-200"
           >
-            <X size={16} />
-          </button>
+            {/* Header */}
+            <div className="p-5 pb-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/pwa-192x192.png"
+                  alt="منصة الصادق"
+                  className="w-11 h-11 rounded-2xl border border-slate-200 shadow-xs shrink-0"
+                />
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+                    تثبيت منصة الصادق على الآيفون
+                  </h3>
+                  <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                    من Safari، في 3 خطوات بسيطة:
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowIosGuide(false)}
+                aria-label="إغلاق"
+                className="w-9 h-9 rounded-xl border border-amber-300/80 text-slate-600 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4">
+              {!isSafari && (
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2.5">
+                  <Compass size={18} className="text-amber-600 shrink-0" />
+                  <span>افتح رابط المنصة في متصفح Safari أولاً لتتمكن من التثبيت.</span>
+                </div>
+              )}
+
+              <ol className="space-y-3.5 text-sm font-semibold text-slate-700">
+                <li className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-[#091523] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                    1
+                  </span>
+                  <p className="leading-relaxed">
+                    اضغط زر المشاركة{' '}
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-[#0D8A82] align-middle mx-0.5">
+                      <Share size={13} />
+                    </span>{' '}
+                    أسفل الشاشة.
+                  </p>
+                </li>
+
+                <li className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-[#091523] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                    2
+                  </span>
+                  <p className="leading-relaxed">
+                    اختر <strong className="text-slate-900">«إضافة إلى الشاشة الرئيسية»</strong>{' '}
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 align-middle mx-0.5">
+                      <PlusSquare size={13} />
+                    </span>{' '}
+                    <span dir="ltr" className="text-slate-500 text-xs font-bold">
+                      (Add to Home Screen)
+                    </span>
+                    .
+                  </p>
+                </li>
+
+                <li className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-[#091523] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                    3
+                  </span>
+                  <p className="leading-relaxed">
+                    اضغط <strong className="text-slate-900">«إضافة»</strong>، وسيظهر تطبيق{' '}
+                    <strong className="text-[#0D8A82]">منصة الصادق</strong> بأيقونته الرسمية على الشاشة.
+                  </p>
+                </li>
+              </ol>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleDismiss}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+              >
+                عدم الإظهار مجدداً
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowIosGuide(false)}
+                className="px-6 py-2.5 rounded-xl bg-[#091523] hover:bg-[#0D8A82] text-white text-xs font-extrabold transition cursor-pointer shadow-xs"
+              >
+                تمام
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 };
 
 export default InstallPwaPrompt;
-
