@@ -7,6 +7,7 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 import ScrollToTop from './components/layout/ScrollToTop';
 import { AuthProvider, useAuth } from './context/useAuth';
 import { ToastProvider } from './context/ToastContext';
+import { InstallPwaPrompt } from './components/pwa/InstallPwaPrompt';
 
 const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'));
 const TeacherDashboard = lazy(() => import('./pages/teacher/TeacherDashboard'));
@@ -101,6 +102,7 @@ function App() {
       <AuthProvider>
         <ToastProvider>
           <AppRoutes />
+          <InstallPwaPrompt />
         </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>
