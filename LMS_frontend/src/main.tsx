@@ -4,6 +4,12 @@ import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App.tsx';
 
+// Capture beforeinstallprompt as early as possible so React never misses it
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  (window as Window & { __deferredPwaPrompt?: Event }).__deferredPwaPrompt = e;
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
