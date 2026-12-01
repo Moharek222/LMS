@@ -45,10 +45,13 @@ const getDeviceInfo = (): DeviceInfo => {
     /iPad|iPhone|iPod/.test(ua) ||
     (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
-  const isMobile = isIos || isAndroid || /Mobile/i.test(ua);
   const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
   const isSamsungBrowser = /SamsungBrowser/i.test(ua);
   const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat|TikTok|wv\)/i.test(ua);
+  const isTouchDevice =
+    window.matchMedia('(pointer: coarse)').matches || window.navigator.maxTouchPoints > 0;
+  const isMobile =
+    isIos || isAndroid || isSamsungBrowser || /Mobile|Tablet/i.test(ua) || isTouchDevice;
 
   return { isMobile, isIos, isSafari, isSamsungBrowser, isInAppBrowser };
 };
@@ -138,11 +141,11 @@ export const InstallPwaPrompt: React.FC = () => {
 
   return (
     <>
-      {/* Compact Floating Install Bar (Mobile / Tablet) */}
+      {/* Compact Floating Install Bar (Dismissible, works even in Samsung Desktop Site mode) */}
       {!showManualGuide && (
         <div
           dir="rtl"
-          className="lg:hidden fixed bottom-3 inset-x-3 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="fixed bottom-3 inset-x-3 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="bg-[#091523]/95 backdrop-blur-md text-white rounded-2xl p-3.5 border border-teal-500/30 shadow-2xl flex items-center gap-3 max-w-md mx-auto">
             <img
@@ -308,12 +311,25 @@ export const InstallPwaPrompt: React.FC = () => {
                       2
                     </span>
                     <p className="leading-relaxed">
-                      اختر <strong className="text-slate-900">«إضافة إلى الشاشة الرئيسية»</strong> أو{' '}
-                      <strong className="text-slate-900">«تثبيت التطبيق»</strong>{' '}
-                      <span dir="ltr" className="text-slate-500 text-xs font-bold">
-                        (Install app)
-                      </span>
-                      .
+                      {device.isSamsungBrowser ? (
+                        <>
+                          اختر <strong className="text-slate-900">«إضافة الصفحة إلى»</strong> ثم{' '}
+                          <strong className="text-slate-900">«الشاشة الرئيسية»</strong>{' '}
+                          <span dir="ltr" className="text-slate-500 text-xs font-bold">
+                            (Add page to → Home screen)
+                          </span>
+                          .
+                        </>
+                      ) : (
+                        <>
+                          اختر <strong className="text-slate-900">«إضافة إلى الشاشة الرئيسية»</strong> أو{' '}
+                          <strong className="text-slate-900">«تثبيت التطبيق»</strong>{' '}
+                          <span dir="ltr" className="text-slate-500 text-xs font-bold">
+                            (Install app)
+                          </span>
+                          .
+                        </>
+                      )}
                     </p>
                   </li>
 
