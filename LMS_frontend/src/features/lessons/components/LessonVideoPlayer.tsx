@@ -13,6 +13,7 @@ import {
   RotateCw,
   PlayCircle,
   Play,
+  Minimize2,
 } from 'lucide-react';
 import { useLessonVideo } from '../hooks/useLessonVideo';
 import { useMarkLessonAsWatched } from '../hooks/useProgress';
@@ -54,6 +55,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
 
   const [isCinemaMode, setIsCinemaMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isIosLandscapeFullscreen, setIsIosLandscapeFullscreen] = useState(false);
   const [isWindowBlurred, setIsWindowBlurred] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
 
@@ -61,27 +63,84 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
   const videoNodeRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
   const playbackSpeedRef = useRef<number>(1);
+  const isIosLandscapeRef = useRef<boolean>(false);
   const hasAutoRefetchedRef = useRef(false);
   const hasMarkedProgressRef = useRef(false);
 
+  useEffect(() => {
+    isIosLandscapeRef.current = isIosLandscapeFullscreen;
+  }, [isIosLandscapeFullscreen]);
+
   const videoSrc = videoData?.videoUrl;
+
+  const lockLandscapeOrientation = useCallback(() => {
+    try {
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (orientation: 'landscape' | 'portrait' | 'any') => Promise<void>;
+      };
+      if (orientation && typeof orientation.lock === 'function') {
+        orientation.lock('landscape').catch(() => {
+          // Ignore on desktop or browsers that restrict orientation lock
+        });
+      }
+    } catch {
+      // Ignore orientation API errors
+    }
+  }, []);
+
+  const unlockOrientation = useCallback(() => {
+    try {
+      const orientation = screen.orientation as ScreenOrientation & {
+        unlock?: () => void;
+      };
+      if (orientation && typeof orientation.unlock === 'function') {
+        orientation.unlock();
+      }
+    } catch {
+      // Ignore orientation API errors
+    }
+  }, []);
+
+  const isPortraitMobileViewport = () => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 1024 && window.innerHeight > window.innerWidth;
+  };
+
+  const enterFallbackLandscape = useCallback(() => {
+    if (isPortraitMobileViewport()) {
+      setIsIosLandscapeFullscreen(true);
+    } else {
+      setIsCinemaMode(true);
+    }
+  }, []);
 
   const handleToggleFullscreen = useCallback(() => {
     const container = playerContainerRef.current;
     if (!container) return;
 
+    if (isIosLandscapeFullscreen) {
+      setIsIosLandscapeFullscreen(false);
+      return;
+    }
+
     if (!document.fullscreenElement) {
-      if (container.requestFullscreen) {
-        container.requestFullscreen().catch(() => {
-          setIsCinemaMode(true);
-        });
+      if (typeof container.requestFullscreen === 'function') {
+        container
+          .requestFullscreen()
+          .then(() => {
+            lockLandscapeOrientation();
+          })
+          .catch(() => {
+            enterFallbackLandscape();
+          });
       } else {
-        setIsCinemaMode((prev) => !prev);
+        enterFallbackLandscape();
       }
     } else {
+      unlockOrientation();
       document.exitFullscreen?.().catch(() => {});
     }
-  }, []);
+  }, [isIosLandscapeFullscreen, lockLandscapeOrientation, unlockOrientation, enterFallbackLandscape]);
 
   const pauseVideoForSecurity = useCallback(() => {
     if (playerRef.current && !playerRef.current.isDisposed() && !playerRef.current.paused()) {
@@ -198,28 +257,36 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
     applyNativeSecurity();
 
     // Redirect video.js fullscreen methods (bottom-right button, double-click, etc.)
-    // to the parent container so floating & center watermarks remain visible in fullscreen.
+    // to the parent container so watermarks remain visible and screen rotates to landscape.
     player.isFullscreen = () =>
       Boolean(
-        playerContainerRef.current &&
-          document.fullscreenElement === playerContainerRef.current
+        (playerContainerRef.current &&
+          document.fullscreenElement === playerContainerRef.current) ||
+          isIosLandscapeRef.current
       );
 
     player.requestFullscreen = () => {
       const container = playerContainerRef.current;
-      if (container?.requestFullscreen) {
-        return container.requestFullscreen().catch(() => {
-          setIsCinemaMode(true);
-        });
+      if (container && typeof container.requestFullscreen === 'function') {
+        return container
+          .requestFullscreen()
+          .then(() => {
+            lockLandscapeOrientation();
+          })
+          .catch(() => {
+            enterFallbackLandscape();
+          });
       }
-      setIsCinemaMode(true);
+      enterFallbackLandscape();
       return Promise.resolve();
     };
 
     player.exitFullscreen = () => {
+      unlockOrientation();
       if (document.fullscreenElement) {
         return document.exitFullscreen?.().catch(() => {}) ?? Promise.resolve();
       }
+      setIsIosLandscapeFullscreen(false);
       setIsCinemaMode(false);
       return Promise.resolve();
     };
@@ -264,18 +331,23 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
     });
 
     return () => {
+      unlockOrientation();
       if (playerRef.current && !playerRef.current.isDisposed()) {
         playerRef.current.dispose();
         playerRef.current = null;
       }
     };
-  }, [videoSrc]);
+  }, [videoSrc, lockLandscapeOrientation, unlockOrientation, enterFallbackLandscape]);
 
   // Security keyboard & tab visibility listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isCinemaMode) {
-        setIsCinemaMode(false);
+      if (e.key === 'Escape') {
+        if (isIosLandscapeFullscreen) {
+          setIsIosLandscapeFullscreen(false);
+        } else if (isCinemaMode) {
+          setIsCinemaMode(false);
+        }
       }
 
       if (
@@ -302,6 +374,11 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
           document.fullscreenElement === playerContainerRef.current
       );
       setIsFullscreen(isNowFullscreen);
+      if (isNowFullscreen) {
+        lockLandscapeOrientation();
+      } else {
+        unlockOrientation();
+      }
       if (playerRef.current && !playerRef.current.isDisposed()) {
         playerRef.current.trigger('fullscreenchange');
       }
@@ -316,7 +393,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
-  }, [isCinemaMode, pauseVideoForSecurity]);
+  }, [isCinemaMode, isIosLandscapeFullscreen, pauseVideoForSecurity, lockLandscapeOrientation, unlockOrientation]);
 
   if (!lessonId) return null;
 
@@ -363,8 +440,23 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
           }
           handleToggleFullscreen();
         }}
+        style={
+          isIosLandscapeFullscreen
+            ? {
+                position: 'fixed',
+                top: '50%',
+                left: '50%',
+                width: '100vh',
+                height: '100vw',
+                transform: 'translate(-50%, -50%) rotate(90deg)',
+                zIndex: 60,
+              }
+            : undefined
+        }
         className={
-          isFullscreen
+          isIosLandscapeFullscreen
+            ? 'bg-black flex items-center justify-center select-none overflow-hidden'
+            : isFullscreen
             ? 'relative w-full h-full bg-black flex items-center justify-center select-none overflow-hidden'
             : isCinemaMode
             ? 'relative w-full max-w-6xl mx-auto flex-1 min-h-[55vh] max-h-[78vh] bg-black rounded-3xl overflow-hidden border border-slate-800 flex items-center justify-center shadow-2xl select-none'
@@ -400,9 +492,22 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
             {/* Video.js Root Element */}
             <div ref={videoNodeRef} className="w-full h-full relative" />
 
-            {/* Continuous Floating Watermark */}
-            <div className="animate-floating-watermark z-30 pointer-events-none select-none">
-              <div className="px-3.5 py-1.5 rounded-xl bg-black/60 backdrop-blur-xs border border-white/20 text-white/90 text-xs font-extrabold tracking-wide flex items-center gap-1.5 shadow-lg">
+            {/* iOS Rotated Landscape Exit Button */}
+            {isIosLandscapeFullscreen && (
+              <button
+                type="button"
+                onClick={() => setIsIosLandscapeFullscreen(false)}
+                aria-label="تصغير الفيديو"
+                className="absolute top-3 left-3 z-40 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/70 hover:bg-black/90 border border-white/25 text-white text-xs font-extrabold backdrop-blur-xs transition cursor-pointer shadow-lg"
+              >
+                <Minimize2 size={14} />
+                <span>تصغير</span>
+              </button>
+            )}
+
+            {/* Fixed Top-Right Student Watermark */}
+            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 pointer-events-none select-none">
+              <div className="px-3 py-1.5 rounded-xl bg-black/55 backdrop-blur-xs border border-white/20 text-white/95 text-[11px] sm:text-xs font-extrabold tracking-wide flex items-center gap-1.5 shadow-md">
                 <Lock size={12} className="text-teal-400 shrink-0" />
                 <span>{watermarkText}</span>
               </div>
