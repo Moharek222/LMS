@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Plus, Loader2, AlertTriangle, BookOpen, Video, RefreshCw, GraduationCap } from 'lucide-react';
 import { useTeacherCourses } from '../hooks/useTeacherCourses';
 import { useCourseLessons } from '../../lessons/hooks/useCourseLessons';
@@ -12,12 +12,19 @@ import { CreateLessonModal } from './lessons/CreateLessonModal';
 import { EditLessonModal } from './lessons/EditLessonModal';
 import { DeleteLessonModal } from './lessons/DeleteLessonModal';
 
+const PreviewLessonVideoModal = lazy(() =>
+  import('./lessons/PreviewLessonVideoModal').then((m) => ({
+    default: m.PreviewLessonVideoModal,
+  }))
+);
+
 export const LessonManager: React.FC = () => {
   const { data: courses, isLoading: isLoadingCourses } = useTeacherCourses();
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<'ALL' | Grade>('ALL');
   const [selectedTrackFilter, setSelectedTrackFilter] = useState<'ALL' | AcademicTrack>('ALL');
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [previewingLesson, setPreviewingLesson] = useState<Lesson | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [deletingLesson, setDeletingLesson] = useState<Lesson | null>(null);
 
@@ -279,6 +286,7 @@ export const LessonManager: React.FC = () => {
               <LessonCard
                 key={lesson._id}
                 lesson={lesson}
+                onPreviewVideo={(l) => setPreviewingLesson(l)}
                 onEdit={(l) => setEditingLesson(l)}
                 onDelete={(l) => setDeletingLesson(l)}
               />
@@ -286,6 +294,24 @@ export const LessonManager: React.FC = () => {
           </div>
         )}
       </div>
+
+      {previewingLesson && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center">
+              <div className="bg-white rounded-2xl p-6 flex items-center gap-3 shadow-xl">
+                <Loader2 size={22} className="animate-spin text-[#0D8A82]" />
+                <span className="text-xs font-bold text-slate-700">جاري فتح مشغل المعاينة...</span>
+              </div>
+            </div>
+          }
+        >
+          <PreviewLessonVideoModal
+            lesson={previewingLesson}
+            onClose={() => setPreviewingLesson(null)}
+          />
+        </Suspense>
+      )}
 
       
       <CreateLessonModal

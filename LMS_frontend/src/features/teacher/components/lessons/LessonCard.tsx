@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Video, Edit, Trash2, FileText, Loader2 } from 'lucide-react';
+import { Video, Edit, Trash2, FileText, Loader2, PlayCircle } from 'lucide-react';
 import type { Lesson } from '../../../lessons/types/lesson';
 import { getLessonPdfPreview } from '../../api/teacherApi';
 import { toArabicErrorMessage } from '../../../../utils/errorMessage';
@@ -7,11 +7,17 @@ import { useToast } from '../../../../context/ToastContext';
 
 interface LessonCardProps {
   lesson: Lesson;
+  onPreviewVideo?: (lesson: Lesson) => void;
   onEdit?: (lesson: Lesson) => void;
   onDelete?: (lesson: Lesson) => void;
 }
 
-export const LessonCard: React.FC<LessonCardProps> = ({ lesson, onEdit, onDelete }) => {
+export const LessonCard: React.FC<LessonCardProps> = ({
+  lesson,
+  onPreviewVideo,
+  onEdit,
+  onDelete,
+}) => {
   const toast = useToast();
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
   const hasPdf = Boolean(lesson.hasPdf || lesson.pdfKey);
@@ -77,6 +83,17 @@ export const LessonCard: React.FC<LessonCardProps> = ({ lesson, onEdit, onDelete
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
+        {onPreviewVideo && (
+          <button
+            type="button"
+            onClick={() => onPreviewVideo(lesson)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-teal-50 text-[#0D8A82] hover:bg-[#0D8A82] hover:text-white text-[11px] font-extrabold transition cursor-pointer border border-teal-200/80"
+            title="معاينة ومشاهدة فيديو الدرس"
+          >
+            <PlayCircle size={15} />
+            <span className="hidden sm:inline">معاينة</span>
+          </button>
+        )}
         {onEdit && (
           <button
             type="button"
